@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BUGrock Launcher — Minecraft Bedrock Edition Launcher for Windows</title>
   <meta name="description" content="Lightweight, modular Minecraft Bedrock Edition launcher for Windows 10 & 11 (x64). Manage GDK (.msixvc) & UWP (.appx) versions, isolated instances, world auto-backups, and built-in add-ons browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://bugrocklauncher.github.io/" />
+  <meta property="og:title" content="BUGrock Launcher — Minecraft Bedrock Edition Launcher for Windows" />
+  <meta property="og:description" content="Manage GDK (.msixvc) & UWP (.appx) Minecraft Bedrock versions with isolated instances, pre-launch world auto-backups, and a built-in add-ons & servers hub." />
+  <meta property="og:image" content="https://bugrocklauncher.github.io/assets/bugrock_logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BUGrock Launcher — Minecraft Bedrock Edition Launcher for Windows" />
+  <meta name="twitter:description" content="Lightweight, modular Minecraft Bedrock Edition launcher for Windows 10 & 11 (x64)." />
+  <meta name="twitter:image" content="https://bugrocklauncher.github.io/assets/bugrock_logo.png" />
   <link rel="icon" type="image/x-icon" href="./assets/app_icon.ico" />
 
   <!-- Fonts -->
@@ -1165,7 +1174,7 @@
     <!-- Live GitHub Releases Telemetry Counter -->
     <div class="live-telemetry-bar" id="github-telemetry-bar" aria-live="polite">
       <span class="live-pulse-dot"></span>
-      <span>GitHub Releases Live: <strong id="live-total-downloads">Verified v1.1.11 Builds</strong></span>
+      <span>GitHub Releases Live: <strong id="live-total-downloads">75 Total Downloads</strong></span>
       <span class="live-telemetry-divider">//</span>
       <span>Latest Tag: <strong id="live-release-tag">v1.1.11</strong></span>
       <span class="live-telemetry-divider">//</span>
@@ -1422,7 +1431,7 @@
       <!-- CTA Box -->
       <div class="cta-download-box">
         <h3>Ready to manage your Bedrock instances cleanly?</h3>
-        <p>Download Full Standalone (~73.3 MB) for zero-setup launch or Lite (~10.2 MB) if you already have .NET 8 installed.</p>
+        <p>Download Full Standalone (<span id="cta-full-size">~73.3 MB</span>) for zero-setup launch or Lite (<span id="cta-lite-size">~10.2 MB</span>) if you already have .NET 8 installed.</p>
         <a href="https://github.com/BUGrockLauncher/BUGrockLauncher/releases/latest" class="btn-mc-green" id="cta-release-btn">
           <span id="cta-release-label">⬇ VIEW ALL v1.1.11 RELEASES ON GITHUB</span>
         </a>
@@ -1551,7 +1560,7 @@
             </summary>
             <div class="faq-answer">
               <p>
-                Choose <strong>Full Standalone (~73.3 MB)</strong> if you want a 100% self-contained package with the <code>.NET 8.0 Desktop Runtime</code> bundled inside. Choose <strong>Lite Edition (~10.2 MB)</strong> if you already have <code>.NET 8.0 Desktop Runtime (x64)</code> installed on your PC and want the smallest download.
+                Choose <strong id="faq-full-size">Full Standalone (~73.3 MB)</strong> if you want a 100% self-contained package with the <code>.NET 8.0 Desktop Runtime</code> bundled inside. Choose <strong id="faq-lite-size">Lite Edition (~10.2 MB)</strong> if you already have <code>.NET 8.0 Desktop Runtime (x64)</code> installed on your PC and want the smallest download.
               </p>
             </div>
           </details>
@@ -1634,32 +1643,46 @@
       el.addEventListener('click', playMinecraftClick);
     });
 
-    /* Live GitHub Releases API Sync (Downloads Counter + Latest Version & Assets) */
+    /* Live GitHub Releases API Sync (Read-Only Public Counter + Latest Release) */
     (async function syncGitHubReleases() {
-      const CACHE_KEY = 'bugrock_gh_releases_v1';
-      const CACHE_TTL = 5 * 60 * 1000;
+      const CACHE_KEY = 'bugrock_gh_releases_v2';
+      const CACHE_TTL = 15 * 60 * 1000;
       let releases = null;
 
-      try {
-        const cached = sessionStorage.getItem(CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && (Date.now() - parsed.ts < CACHE_TTL) && Array.isArray(parsed.data)) {
-            releases = parsed.data;
-          }
+      function readCache() {
+        for (const store of [window.localStorage, window.sessionStorage]) {
+          try {
+            const raw = store.getItem(CACHE_KEY);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (parsed && (Date.now() - parsed.ts < CACHE_TTL) && Array.isArray(parsed.data)) {
+              return parsed.data;
+            }
+          } catch (e) {}
         }
-      } catch (e) {}
+        return null;
+      }
+
+      function writeCache(data) {
+        const payload = JSON.stringify({ ts: Date.now(), data });
+        for (const store of [window.localStorage, window.sessionStorage]) {
+          try {
+            store.setItem(CACHE_KEY, payload);
+            break;
+          } catch (e) {}
+        }
+      }
+
+      releases = readCache();
 
       if (!releases) {
         try {
-          const resp = await fetch('https://api.github.com/repos/BUGrockLauncher/BUGrockLauncher/releases?per_page=30', {
+          const resp = await fetch('https://api.github.com/repos/BUGrockLauncher/BUGrockLauncher/releases?per_page=100', {
             headers: { 'Accept': 'application/vnd.github.v3+json' }
           });
           if (resp.ok) {
             releases = await resp.json();
-            try {
-              sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: releases }));
-            } catch (e) {}
+            writeCache(releases);
           }
         } catch (e) {}
       }
@@ -1707,6 +1730,10 @@
       setTxt('full-download-label', '⬇ DOWNLOAD FULL STANDALONE (' + tag + ')');
       setTxt('lite-download-label', '⬇ DOWNLOAD LITE EDITION (' + tag + ')');
       setTxt('cta-release-label', '⬇ VIEW ALL ' + tag + ' RELEASES ON GITHUB');
+      setTxt('cta-full-size', '~' + fullMB);
+      setTxt('cta-lite-size', '~' + liteMB);
+      setTxt('faq-full-size', 'Full Standalone (~' + fullMB + ')');
+      setTxt('faq-lite-size', 'Lite Edition (~' + liteMB + ')');
 
       if (fullAsset && fullAsset.browser_download_url) {
         setHref('full-download-btn', fullAsset.browser_download_url);
